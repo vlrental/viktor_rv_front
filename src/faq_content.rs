@@ -94,7 +94,7 @@ mod tests {
             "the other five RVs use regular 30-amp campsite hookups",
             "request a suitable adapter before delivery; it is not automatically included",
             "dry camping under normal use",
-            "9:00 AM to 8:00 PM",
+            "8:00 AM to 8:00 PM",
         ] {
             assert!(serialized.contains(approved), "missing policy: {approved}");
         }

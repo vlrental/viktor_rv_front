@@ -69,7 +69,7 @@ const GOOD_TO_KNOW: [GoodToKnowCopy; 6] = [
     GoodToKnowCopy {
         icon: "clock",
         title: "Phone support",
-        desc: "Normal phone support is available from 9:00 AM to 8:00 PM. Emergency phone support is available 24/7 on the same number.",
+        desc: "Normal phone support is available from 8:00 AM to 8:00 PM. Emergency phone support is available 24/7 on the same number.",
     },
     GoodToKnowCopy {
         icon: "file-text",
@@ -1588,7 +1588,7 @@ mod availability_tests {
             "Stationary Plus Protection",
             "Mandatory CA$150 per trip",
             "Customers cannot tow or move the RV",
-            "9:00 AM to 8:00 PM",
+            "8:00 AM to 8:00 PM",
             "Emergency phone support is available 24/7",
             "Refundable CA$1,000 damage deposit",
             "no later than seven days after return",

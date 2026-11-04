@@ -26,3 +26,9 @@ opt-level = 1
 
 [profile.dev.build-override]
 opt-level = 3
+
+# Dioxus already selects size optimization for its wasm-release profile.
+# Cross-crate optimization reduces the initial browser download further.
+[profile.release]
+lto = true
+codegen-units = 1
