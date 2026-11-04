@@ -398,6 +398,9 @@ FEATURED_RVS = (
     "/rv/2025-open-range-1",
     "/rv/jayco26",
     "/rv/2014-forest-river-rockwood",
+    "/rv/2015-keystone-bullet",
+    "/rv/2017-keystone-outback-ultra",
+    "/rv/2025-highland-ridge-2",
 )
 FEATURED_PARKS = (
     "/parks/bear-creek",
@@ -651,6 +654,7 @@ def render_snapshot(
         f'<a href="{html.escape(page_url(site_url, "/delivery"), quote=True)}">Delivery &amp; setup</a>'
         f'<a href="{html.escape(page_url(site_url, "/parks-in-our-range"), quote=True)}">Park guides</a>'
         f'<a href="{html.escape(page_url(site_url, "/faq"), quote=True)}">FAQs</a>'
+        f'<a href="{html.escape(page_url(site_url, "/rv-sales"), quote=True)}">RV Sales</a>'
     )
     related_section = (
         f'<section class="seo-prerender-related" aria-labelledby="seo-related-title">'
@@ -765,7 +769,10 @@ def render_snapshot(
         f'{faq_content}{campsite_planning}{park_rv_comparison}{related_section}</main>'
         '<footer class="seo-prerender-footer">'
         'Delivery-only RV rentals · Kelowna, British Columbia · '
-        '<a href="tel:+12508785874">+1 (250) 878-5874</a></footer></div>'
+        '<a href="tel:+12508785874">+1 (250) 878-5874</a> · '
+        f'<a href="{html.escape(page_url(site_url, "/about"), quote=True)}">About us</a> · '
+        f'<a href="{html.escape(page_url(site_url, "/privacy"), quote=True)}">Privacy &amp; cookies</a>'
+        '</footer></div>'
     )
 
 

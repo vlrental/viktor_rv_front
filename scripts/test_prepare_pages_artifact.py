@@ -25,6 +25,7 @@ from scripts.prepare_pages_artifact import (
     page_url,
     park_responsive_image,
     prepare_artifact,
+    render_snapshot,
     schema_for,
 )
 from scripts.fetch_public_sales_snapshot import validate_snapshot
@@ -55,6 +56,34 @@ SHELL = """<!doctype html>
 
 
 class PreparePagesArtifactTests(unittest.TestCase):
+    def test_all_public_snapshots_are_reachable_from_home(self) -> None:
+        for site in ("https://vlrental.ca", "https://example.github.io/viktor_rv_front"):
+            graph = {
+                page_url(site, route.path): set(re.findall(r'href="([^"]+)"', render_snapshot(route, site)))
+                for route in PUBLIC_ROUTES
+            }
+            visited = set()
+            pending = [page_url(site, "/")]
+            while pending:
+                url = pending.pop()
+                if url in visited:
+                    continue
+                visited.add(url)
+                pending.extend(graph.get(url, set()) - visited)
+            self.assertEqual(set(graph) - visited, set())
+
+    def test_snapshot_links_cover_all_rvs_and_company_pages(self) -> None:
+        rental_paths = {route.path for route in PUBLIC_ROUTES if route.path.startswith("/rv/")}
+        self.assertEqual(len(rental_paths), 6)
+        for site in ("https://vlrental.ca", "https://example.github.io/viktor_rv_front"):
+            for route in PUBLIC_ROUTES:
+                snapshot = render_snapshot(route, site)
+                for company_path in ("/about", "/privacy"):
+                    self.assertIn(f'href="{page_url(site, company_path)}"', snapshot)
+                if route.path in ("/", "/delivery"):
+                    for rental_path in rental_paths:
+                        self.assertIn(f'href="{page_url(site, rental_path)}"', snapshot)
+
     def make_artifact(self) -> Path:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
