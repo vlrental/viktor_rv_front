@@ -21,6 +21,7 @@ from scripts.prepare_pages_artifact import (
     SNAPSHOT_BRAND_LOGO_FILE,
     SNAPSHOT_BRAND_LOGOS,
     bundle_route_stylesheets,
+    filter_icon_mappings,
     load_terms_content,
     page_url,
     park_responsive_image,
@@ -146,6 +147,54 @@ class PreparePagesArtifactTests(unittest.TestCase):
         self.assertEqual(len({item[0] for item in documents}), 27)
         self.assertEqual(len({item[1] for item in documents}), 27)
         self.assertEqual(len({item[2] for item in documents}), 27)
+
+    def test_icon_filter_preserves_used_alias_groups_and_neighboring_rules(self) -> None:
+        css = '.before{color:red}.icon-unused:before{content:"\ue001"}.icon-alias:before,.icon-used:before{content:"\ue002"}.after{color:blue}'
+        filtered = filter_icon_mappings(css, {"used"}, {"used", "alias", "unused"})
+        self.assertEqual(filtered, '.before{color:red}.icon-alias:before,.icon-used:before{content:"\ue002"}.after{color:blue}')
+
+    def test_icon_filter_does_not_partially_remove_selector_groups(self) -> None:
+        css = '.icon-first:before,.icon-second:before{content:"\\e001"}.next{display:block}'
+        self.assertEqual(filter_icon_mappings(css, {"used"}, {"used", "first", "second"}), '.next{display:block}')
+
+    def test_icon_filter_preserves_unrecognized_rules_and_non_icon_content(self) -> None:
+        rules = [
+            '.icon-unused:before,.badge:before{content:"\ue001"}',
+            '.badge:before,.icon-unused:before{content:"\ue001"}',
+            '.icon-unused:before{content:"\ue001";color:red}',
+            '.icon-unknown:before{content:"\ue001"}',
+            '.icon-unused:before{content:"©"}',
+        ]
+        for css in rules:
+            with self.subTest(css=css):
+                self.assertEqual(filter_icon_mappings(css, {"used"}, {"used", "unused"}), css)
+
+    def test_new_manifest_icon_keeps_its_original_mapping(self) -> None:
+        css = '.icon-used::before{content:"\\e001"}.icon-next::before{content:"\\e002"}'
+        first = filter_icon_mappings(css, {"used"}, {"used", "next"})
+        self.assertNotIn("icon-next", first)
+        self.assertEqual(filter_icon_mappings(css, {"used", "next"}, {"used", "next"}), css)
+
+    def test_icon_filter_ignores_rule_text_in_strings_comments_and_nested_rules(self) -> None:
+        rules = [
+            '.example:before{content:\'}.icon-unused:before{content:"\ue001"}\'}',
+            '/* }.icon-unused:before{content:"\ue001"} */',
+            '@media (min-width:1px){.icon-unused:before{content:"\ue001"}}',
+            '.example{--text:"escaped \\\" }"}.icon-used:before{content:"\ue001"}',
+        ]
+        for css in rules:
+            with self.subTest(css=css):
+                self.assertEqual(filter_icon_mappings(css, {"used"}, {"used", "unused"}), css)
+
+    def test_icon_filter_rejects_unbalanced_css(self) -> None:
+        for css in ['.example{', '.example{content:"open}', '/* open', '}']:
+            with self.subTest(css=css), self.assertRaises(ValueError):
+                filter_icon_mappings(css, {"used"}, {"used"})
+
+    def test_icon_filter_rejects_empty_or_unknown_manifest_names(self) -> None:
+        for used in [set(), {"missing"}]:
+            with self.subTest(used=used), self.assertRaises(ValueError):
+                filter_icon_mappings("", used, {"used"})
 
     def test_bundles_all_route_css_in_original_order_for_pages_base(self) -> None:
         root = self.make_artifact()

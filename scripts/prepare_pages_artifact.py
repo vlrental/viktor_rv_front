@@ -11,6 +11,7 @@ import shutil
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from collections.abc import Iterator
 from urllib.parse import urlparse
 
 
@@ -45,6 +46,13 @@ EXPECTED_STYLES = {
     "about", "checkout", "confirmed", "contact", "delivery", "main",
     "faq", "parks", "rv_detail", "rv_sales", "terms",
 }
+LUCIDE_MANIFEST_PATH = Path(__file__).resolve().parents[1] / "content" / "lucide_used_icons.json"
+LUCIDE_CATALOG_PATH = Path(__file__).resolve().parents[1] / "assets" / "main.css"
+ICON_SELECTOR = r"\.icon-([a-z0-9-]+):{1,2}before"
+ICON_SELECTOR_LIST = re.compile(
+    r"\.icon-[a-z0-9-]+:{1,2}before(?:\s*,\s*\.icon-[a-z0-9-]+:{1,2}before)*"
+)
+ICON_MAPPING_BODY = re.compile(r'\{\s*content:\s*"(?P<glyph>[^"\n]+)";?\s*\}')
 FAQ_CONTENT_PATH = Path(__file__).resolve().parents[1] / "content" / "faq.json"
 TERMS_CONTENT_PATH = Path(__file__).resolve().parents[1] / "content" / "terms.json"
 SNAPSHOT_BRAND_LOGO_PATH = (
@@ -90,6 +98,80 @@ def load_terms_content() -> dict[str, object]:
     return document
 
 
+def top_level_css_rules(css: str) -> Iterator[tuple[int, int, int]]:
+    """Locate complete rules without interpreting braces inside strings/comments."""
+    start = opening = depth = index = 0
+    quote = None
+    comment = False
+    while index < len(css):
+        char = css[index]
+        if comment:
+            if css.startswith("*/", index):
+                comment = False
+                index += 2
+                continue
+        elif quote:
+            if char == "\\":
+                index += 2
+                continue
+            if char == quote:
+                quote = None
+        elif css.startswith("/*", index):
+            comment = True
+            index += 2
+            continue
+        elif char == "\\":
+            index += 2
+            continue
+        elif char in {"'", '"'}:
+            quote = char
+        elif char == "{":
+            if depth == 0:
+                opening = index
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth < 0:
+                raise ValueError("unbalanced CSS rule")
+            if depth == 0:
+                yield start, opening, index + 1
+                start = index + 1
+        elif char == ";" and depth == 0:
+            start = index + 1
+        index += 1
+    if depth or quote or comment:
+        raise ValueError("unterminated CSS rule, string or comment")
+
+
+def filter_icon_mappings(css: str, used_names: set[str], catalog: set[str]) -> str:
+    """Remove only complete unused Lucide rules; preserve aliases and other CSS."""
+    if not used_names or not used_names <= catalog:
+        raise ValueError("Lucide used-name manifest must be a nonempty catalog subset")
+
+    pieces = []
+    cursor = 0
+    for start, opening, end in top_level_css_rules(css):
+        selectors = css[start:opening].strip()
+        if not ICON_SELECTOR_LIST.fullmatch(selectors):
+            continue
+        body = ICON_MAPPING_BODY.fullmatch(css[opening:end])
+        if body is None:
+            continue
+        names = set(re.findall(ICON_SELECTOR, selectors))
+        glyph = body.group("glyph")
+        if re.fullmatch(r"\\[0-9a-fA-F]{4,6}\s?", glyph):
+            point = int(glyph[1:].strip(), 16)
+        elif len(glyph) == 1:
+            point = ord(glyph)
+        else:
+            continue
+        if not names <= catalog or not 0xE000 <= point <= 0xF8FF or names & used_names:
+            continue
+        pieces.append(css[cursor:start])
+        cursor = end
+    return "".join(pieces) + css[cursor:]
+
+
 def bundle_route_stylesheets(shell: str, root: Path) -> str:
     """Keep every route's CSS available while reducing ten blocking requests to one."""
     matches = list(LOCAL_STYLESHEET.finditer(shell))
@@ -102,6 +184,9 @@ def bundle_route_stylesheets(shell: str, root: Path) -> str:
     if len(names) != len(EXPECTED_STYLES) or set(names) != EXPECTED_STYLES:
         raise ValueError(f"unexpected Dioxus stylesheet set: {names}")
 
+    icon_manifest = json.loads(LUCIDE_MANIFEST_PATH.read_text(encoding="utf-8"))
+    used_icons = set(icon_manifest["used_names"])
+    icon_catalog = set(re.findall(ICON_SELECTOR, LUCIDE_CATALOG_PATH.read_text(encoding="utf-8")))
     styles = []
     for name, url in zip(names, urls):
         relative = urlparse(url).path.split("/assets/", 1)[1]
@@ -111,6 +196,8 @@ def bundle_route_stylesheets(shell: str, root: Path) -> str:
         contents = source.read_text(encoding="utf-8")
         if "url(" in contents or "@import" in contents:
             raise ValueError(f"route stylesheet needs URL rewriting before bundling: {name}")
+        if name == "main":
+            contents = filter_icon_mappings(contents, used_icons, icon_catalog)
         styles.append(f"/* VL route CSS: {name} */\n{contents}")
 
     combined = "\n".join(styles) + "\n"
