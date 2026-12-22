@@ -1,3 +1,5 @@
+#![allow(unreachable_code)]
+
 mod api;
 mod components;
 mod data;
