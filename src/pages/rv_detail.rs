@@ -1151,10 +1151,10 @@ fn stay_is_available(
 
 fn minimum_stay_can_start(
     day: NaiveDate,
-    minimum_nights: i64,
+    _minimum_nights: i64,
     unavailable: &[UnavailableRange],
 ) -> bool {
-    stay_is_available(day, day + Duration::days(minimum_nights), unavailable)
+    stay_is_available(day, day + Duration::days(1), unavailable)
 }
 
 fn date_is_selectable(
@@ -1168,8 +1168,7 @@ fn date_is_selectable(
         if day <= start {
             return minimum_stay_can_start(day, minimum_nights, unavailable);
         }
-        let blocked_until = day.max(start + Duration::days(minimum_nights));
-        return stay_is_available(start, blocked_until, unavailable);
+        return stay_is_available(start, day, unavailable);
     }
 
     minimum_stay_can_start(day, minimum_nights, unavailable)
@@ -1245,12 +1244,7 @@ fn InlineAvailabilityCalendar(
     let selection_verified = availability_loaded
         && match (selected_start, selected_end) {
             (Some(start), Some(end)) => {
-                (end - start).num_days() >= 1
-                    && stay_is_available(
-                        start,
-                        end.max(start + Duration::days(minimum_nights)),
-                        &unavailable,
-                    )
+                (end - start).num_days() >= 1 && stay_is_available(start, end, &unavailable)
             }
             (Some(start), None) => minimum_stay_can_start(start, minimum_nights, &unavailable),
             (None, None) => true,
@@ -1305,13 +1299,7 @@ fn InlineAvailabilityCalendar(
         if start < availability_start || end > availability_end {
             return;
         }
-        if (end - start).num_days() < 1
-            || !stay_is_available(
-                start,
-                end.max(start + Duration::days(current.minimum_nights)),
-                &current.unavailable,
-            )
-        {
+        if (end - start).num_days() < 1 || !stay_is_available(start, end, &current.unavailable) {
             starts_on.set(String::new());
             ends_on.set(String::new());
             selection_notice.set(
@@ -1806,7 +1794,7 @@ mod availability_tests {
     }
 
     #[test]
-    fn one_night_return_completes_inline_selection_and_protects_minimum() {
+    fn one_night_return_completes_inline_selection_and_checks_only_the_selected_interval() {
         let selected = day(2030, 8, 10);
         let next_day = day(2030, 8, 11);
         assert!(date_is_selectable(next_day, Some(selected), None, 3, &[]));
@@ -1815,16 +1803,16 @@ mod availability_tests {
             (Some(selected), Some(next_day))
         );
 
-        let blocked_during_minimum = vec![(
-            local_moment(day(2030, 8, 12), 14).unwrap(),
+        let blocked_return_interval = vec![(
+            local_moment(day(2030, 8, 11), 14).unwrap(),
             local_moment(day(2030, 8, 13), 11).unwrap(),
         )];
         assert!(!date_is_selectable(
-            next_day,
+            day(2030, 8, 12),
             Some(selected),
             None,
             3,
-            &blocked_during_minimum,
+            &blocked_return_interval,
         ));
     }
 

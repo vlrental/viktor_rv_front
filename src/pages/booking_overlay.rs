@@ -300,7 +300,7 @@ fn validated_fleet_availability(
     if unavailable_start_set.len() != unavailable_start_dates.len() {
         return Err("Fleet availability returned duplicate unavailable dates.".into());
     }
-    let last_start = required_end - chrono::Duration::days(value.minimum_nights);
+    let last_start = required_end - chrono::Duration::days(1);
     let mut day = required_start;
     while day < last_start {
         let no_rv_available =
@@ -345,20 +345,12 @@ fn booking_date_is_selectable(
 ) -> bool {
     if let (Some(start), None) = (selected_start, selected_end) {
         if day <= start {
-            return booking_stay_is_available(
-                day,
-                day + chrono::Duration::days(minimum_nights),
-                unavailable,
-            );
+            return booking_stay_is_available(day, day + chrono::Duration::days(1), unavailable);
         }
-        let blocked_until = day.max(start + chrono::Duration::days(minimum_nights));
-        return booking_stay_is_available(start, blocked_until, unavailable);
+        return booking_stay_is_available(start, day, unavailable);
     }
-    booking_stay_is_available(
-        day,
-        day + chrono::Duration::days(minimum_nights),
-        unavailable,
-    )
+    let _ = minimum_nights;
+    booking_stay_is_available(day, day + chrono::Duration::days(1), unavailable)
 }
 
 fn fleet_available_rental_count(
@@ -4350,7 +4342,7 @@ mod saved_address_tests {
 
         assert_eq!(
             fleet_available_rental_count(starts_on, None, None, 3, &schedules),
-            1
+            2
         );
         assert_eq!(
             fleet_available_rental_count(ends_on, Some(starts_on), None, 3, &schedules[..2],),
@@ -4373,7 +4365,7 @@ mod saved_address_tests {
     }
 
     #[test]
-    fn fleet_calendar_allows_a_short_return_and_protects_three_nights() {
+    fn fleet_calendar_allows_a_short_return_and_checks_only_the_selected_interval() {
         let starts_on = NaiveDate::from_ymd_opt(2030, 8, 30).unwrap();
         let valid_return = NaiveDate::from_ymd_opt(2030, 9, 2).unwrap();
         let too_early = NaiveDate::from_ymd_opt(2030, 9, 1).unwrap();
@@ -4388,8 +4380,8 @@ mod saved_address_tests {
             1
         );
 
-        let blocked_during_minimum = vec![vec![(
-            booking_moment(NaiveDate::from_ymd_opt(2030, 9, 1).unwrap(), 14).unwrap(),
+        let blocked_return_interval = vec![vec![(
+            booking_moment(NaiveDate::from_ymd_opt(2030, 8, 31).unwrap(), 14).unwrap(),
             booking_moment(NaiveDate::from_ymd_opt(2030, 9, 2).unwrap(), 11).unwrap(),
         )]];
         assert_eq!(
@@ -4398,7 +4390,7 @@ mod saved_address_tests {
                 Some(starts_on),
                 None,
                 3,
-                &blocked_during_minimum,
+                &blocked_return_interval,
             ),
             0
         );
