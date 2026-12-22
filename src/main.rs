@@ -67,6 +67,7 @@ fn main() {
     dioxus::launch(App);
 }
 
+#[allow(unreachable_code)]
 #[derive(Clone, Routable, PartialEq)]
 #[rustfmt::skip]
 pub enum Route {
