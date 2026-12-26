@@ -4262,6 +4262,95 @@ pub async fn send_sales_inquiry(
     .await
 }
 
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+pub struct Coupon {
+    pub coupon_id: String,
+    pub code: String,
+    pub percent_off: String,
+    pub is_active: bool,
+    pub max_uses: Option<i32>,
+    pub expires_on: Option<String>,
+    #[serde(default)]
+    pub usage_count: i64,
+}
+
+#[derive(Deserialize)]
+struct CouponsResponse {
+    coupons: Vec<Coupon>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct CouponPayload {
+    pub code: String,
+    pub percent_off: String,
+    pub is_active: bool,
+    pub max_uses: Option<i32>,
+    pub expires_on: Option<String>,
+}
+
+pub async fn admin_coupons() -> Result<Vec<Coupon>, ApiError> {
+    let response = admin_authorized_response(|token| async move {
+        Request::get(&format!("{API_BASE}/api/v1/admin/coupons"))
+            .header("Authorization", &format!("Bearer {token}"))
+            .send()
+            .await
+            .map_err(|error| ApiError::client(error.to_string()))
+    })
+    .await?;
+    if !response.ok() {
+        return Err(response_error(response).await);
+    }
+    response
+        .json::<CouponsResponse>()
+        .await
+        .map(|body| body.coupons)
+        .map_err(|error| ApiError::client(error.to_string()))
+}
+
+pub async fn save_admin_coupon(
+    id: Option<&str>,
+    payload: CouponPayload,
+) -> Result<Coupon, ApiError> {
+    let url = match id {
+        Some(id) => format!(
+            "{API_BASE}/api/v1/admin/coupons/{}",
+            urlencoding::encode(id)
+        ),
+        None => format!("{API_BASE}/api/v1/admin/coupons"),
+    };
+    let updating = id.is_some();
+    let request_id = uuid::Uuid::new_v4().to_string();
+    let response = admin_authorized_response(move |token| {
+        let url = url.clone();
+        let payload = payload.clone();
+        let request_id = request_id.clone();
+        async move {
+            let request = if updating {
+                Request::patch(&url)
+            } else {
+                Request::post(&url)
+            };
+            request
+                .header("Content-Type", "application/json")
+                .header("Authorization", &format!("Bearer {token}"))
+                .header("x-request-id", &request_id)
+                .json(&payload)
+                .map_err(|error| ApiError::client(error.to_string()))?
+                .send()
+                .await
+                .map_err(|error| ApiError::client(error.to_string()))
+        }
+    })
+    .await?;
+    if !response.ok() {
+        return Err(response_error(response).await);
+    }
+    response
+        .json()
+        .await
+        .map_err(|error| ApiError::client(error.to_string()))
+}
+
 #[cfg(test)]
 mod delivery_draft_tests {
     use super::*;
@@ -4860,93 +4949,4 @@ mod delivery_draft_tests {
         assert_eq!(restored, continuation);
         assert!(!serialized.contains("password"));
     }
-}
-
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-pub struct Coupon {
-    pub coupon_id: String,
-    pub code: String,
-    pub percent_off: String,
-    pub is_active: bool,
-    pub max_uses: Option<i32>,
-    pub expires_on: Option<String>,
-    #[serde(default)]
-    pub usage_count: i64,
-}
-
-#[derive(Deserialize)]
-struct CouponsResponse {
-    coupons: Vec<Coupon>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct CouponPayload {
-    pub code: String,
-    pub percent_off: String,
-    pub is_active: bool,
-    pub max_uses: Option<i32>,
-    pub expires_on: Option<String>,
-}
-
-pub async fn admin_coupons() -> Result<Vec<Coupon>, ApiError> {
-    let response = admin_authorized_response(|token| async move {
-        Request::get(&format!("{API_BASE}/api/v1/admin/coupons"))
-            .header("Authorization", &format!("Bearer {token}"))
-            .send()
-            .await
-            .map_err(|error| ApiError::client(error.to_string()))
-    })
-    .await?;
-    if !response.ok() {
-        return Err(response_error(response).await);
-    }
-    response
-        .json::<CouponsResponse>()
-        .await
-        .map(|body| body.coupons)
-        .map_err(|error| ApiError::client(error.to_string()))
-}
-
-pub async fn save_admin_coupon(
-    id: Option<&str>,
-    payload: CouponPayload,
-) -> Result<Coupon, ApiError> {
-    let url = match id {
-        Some(id) => format!(
-            "{API_BASE}/api/v1/admin/coupons/{}",
-            urlencoding::encode(id)
-        ),
-        None => format!("{API_BASE}/api/v1/admin/coupons"),
-    };
-    let updating = id.is_some();
-    let request_id = uuid::Uuid::new_v4().to_string();
-    let response = admin_authorized_response(move |token| {
-        let url = url.clone();
-        let payload = payload.clone();
-        let request_id = request_id.clone();
-        async move {
-            let request = if updating {
-                Request::patch(&url)
-            } else {
-                Request::post(&url)
-            };
-            request
-                .header("Content-Type", "application/json")
-                .header("Authorization", &format!("Bearer {token}"))
-                .header("x-request-id", &request_id)
-                .json(&payload)
-                .map_err(|error| ApiError::client(error.to_string()))?
-                .send()
-                .await
-                .map_err(|error| ApiError::client(error.to_string()))
-        }
-    })
-    .await?;
-    if !response.ok() {
-        return Err(response_error(response).await);
-    }
-    response
-        .json()
-        .await
-        .map_err(|error| ApiError::client(error.to_string()))
 }
