@@ -1398,6 +1398,8 @@ pub struct Booking {
     #[serde(default)]
     pub damage_deposit_transfer_email: Option<String>,
     #[serde(default)]
+    pub open_balance_amount: Option<String>,
+    #[serde(default)]
     pub balance_due_at: Option<String>,
     #[serde(default)]
     pub payment_expires_at: Option<String>,

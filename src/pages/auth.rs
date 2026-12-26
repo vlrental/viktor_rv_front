@@ -90,6 +90,14 @@ pub fn Account() -> Element {
                             p { "Delivery/setup: {local_booking_moment(&booking.starts_at)} · Return: {local_booking_moment(&booking.ends_at)}" }
                             p { "Trip price: {booking.currency} {booking.total}" }
                             p { "Booking payment: {booking.currency} {booking.amount_due_now}" }
+                            if let Some(amount) = booking.open_balance_amount.as_deref() {
+                                p {
+                                    strong { "Remaining balance: {booking.currency} {amount}" }
+                                    if let Some(due_at) = booking.balance_due_at.as_deref() {
+                                        " · Due {local_booking_moment(due_at)}"
+                                    }
+                                }
+                            }
                             div { class: if matches!(booking.damage_deposit_status.as_str(), "succeeded" | "released" | "captured") { "account-deposit is-paid" } else { "account-deposit" },
                                 div { class: "account-deposit-head",
                                     span { "REFUNDABLE DAMAGE DEPOSIT" }
